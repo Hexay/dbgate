@@ -124,6 +124,7 @@ const driver = {
       objectMode: true,
       highWaterMark: 100,
     });
+    pass.on('error', () => {});
     let hasSentColumns = false;
 
     dbhan.client.sequentially(
@@ -144,7 +145,8 @@ const driver = {
         pass.write(row);
       },
       err => {
-        pass.end();
+        if (err) pass.destroy(err);
+        else pass.end();
       }
     );
 

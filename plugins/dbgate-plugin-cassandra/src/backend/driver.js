@@ -159,6 +159,7 @@ const driver = {
       objectMode: true,
       highWaterMark: 100,
     });
+    pass.on('error', () => {});
 
     const strm = dbhan.client.stream(query);
 
@@ -174,15 +175,7 @@ const driver = {
     });
 
     strm.on('error', (err) => {
-      const { line } = extractLineFromError(err);
-
-      pass.info({
-        message: err.toString(),
-        time: new Date(),
-        severity: 'error',
-        line,
-      });
-      pass.end();
+      pass.destroy(err);
     });
 
     return pass;

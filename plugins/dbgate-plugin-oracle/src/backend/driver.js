@@ -3,8 +3,10 @@ const stream = require('stream');
 
 const driverBase = require('../frontend/driver');
 const Analyser = require('./Analyser');
-const { makeUniqueColumnNames } = global.DBGATE_PACKAGES['dbgate-tools'];
+const { getLogger, makeUniqueColumnNames, extractErrorLogData } = global.DBGATE_PACKAGES['dbgate-tools'];
 const createOracleBulkInsertStream = require('./createOracleBulkInsertStream');
+
+const logger = getLogger('oracleDriver');
 
 let platformInfo;
 
@@ -326,6 +328,7 @@ const driver = {
       objectMode: true,
       highWaterMark: 100,
     });
+    pass.on('error', () => {});
 
     query.on('metadata', row => {
       // console.log('readQuery metadata', row);
@@ -351,8 +354,8 @@ const driver = {
     });
 
     query.on('error', error => {
-      console.error(error);
-      pass.end();
+      logger.error(extractErrorLogData(error, this.getLogDbInfo(dbhan)), 'DBGM-00000 Query reader stream error');
+      pass.destroy(error);
     });
 
     //client.query(query);

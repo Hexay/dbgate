@@ -150,6 +150,7 @@ const driver = {
       objectMode: true,
       highWaterMark: 100,
     });
+    pass.on('error', () => {});
 
     const resultSet = await dbhan.client.query({
       query,
@@ -192,7 +193,7 @@ const driver = {
     });
 
     strm.on('error', (err) => {
-      pass.end();
+      pass.destroy(err);
     });
 
     return pass;

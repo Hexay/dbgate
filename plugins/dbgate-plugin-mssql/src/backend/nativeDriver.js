@@ -1,7 +1,9 @@
 const _ = require('lodash');
 const stream = require('stream');
 const makeUniqueColumnNames = require('./makeUniqueColumnNames');
-const { extractDbNameFromComposite } = global.DBGATE_PACKAGES['dbgate-tools'];
+const { getLogger, extractDbNameFromComposite, extractErrorLogData } = global.DBGATE_PACKAGES['dbgate-tools'];
+
+const logger = getLogger('msnodesqlv8Driver');
 
 // async function nativeQueryCore(pool, sql, options) {
 //   if (sql == null) {
@@ -137,6 +139,7 @@ async function nativeReadQuery(dbhan, sql, structure) {
     objectMode: true,
     highWaterMark: 100,
   });
+  pass.on('error', () => {});
 
   let columns = null;
   let currentRow = null;
@@ -160,8 +163,8 @@ async function nativeReadQuery(dbhan, sql, structure) {
   });
 
   q.on('error', err => {
-    console.error(err);
-    pass.end();
+    logger.error(extractErrorLogData(err), 'DBGM-00000 Query reader stream error');
+    pass.destroy(err);
   });
 
   q.on('done', () => {

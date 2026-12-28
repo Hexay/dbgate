@@ -208,18 +208,9 @@ const driver = {
       return pass;
     } catch (error) {
       logger.error(extractErrorLogData(error), 'DBGM-00189 ReadQuery error');
-      const { message, procName } = error;
-      pass.write({
-        __isStreamInfo: true,
-        info: {
-          message,
-          line: 0,
-          procedure: procName,
-          time: new Date(),
-          severity: 'error',
-        },
-      });
-      pass.end();
+      // the session process sends "done" only after an event of the stream, not if readQuery rejects
+      pass.on('error', () => {});
+      pass.destroy(error);
       return pass;
     }
   },

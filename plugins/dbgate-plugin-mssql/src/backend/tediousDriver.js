@@ -3,7 +3,9 @@ const stream = require('stream');
 const tedious = require('tedious');
 const { ManagedIdentityCredential } = require('@azure/identity');
 const makeUniqueColumnNames = require('./makeUniqueColumnNames');
-const { extractDbNameFromComposite } = global.DBGATE_PACKAGES['dbgate-tools'];
+const { getLogger, extractDbNameFromComposite, extractErrorLogData } = global.DBGATE_PACKAGES['dbgate-tools'];
+
+const logger = getLogger('tediousDriver');
 
 function extractTediousColumns(columns, addDriverNativeColumn = false) {
   const res = columns.map(col => {
@@ -160,10 +162,15 @@ async function tediousReadQuery(dbhan, sql, structure) {
     objectMode: true,
     highWaterMark: 100,
   });
+  pass.on('error', () => {});
   let currentColumns = [];
 
   const request = new tedious.Request(sql, (err, rowCount) => {
-    if (err) console.error(err);
+    if (err) {
+      logger.error(extractErrorLogData(err), 'DBGM-00000 Query reader stream error');
+      pass.destroy(err);
+      return;
+    }
     pass.end();
   });
   request.on('columnMetadata', function (columns) {

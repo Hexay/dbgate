@@ -741,6 +741,7 @@ const drivers = driverBases.map(driverBase => ({
       objectMode: true,
       highWaterMark: 100,
     });
+    pass.on('error', () => {});
 
     query.on('row', row => {
       if (!wasHeader) {
@@ -778,8 +779,8 @@ const drivers = driverBases.map(driverBase => ({
     });
 
     query.on('error', error => {
-      console.error(error);
-      pass.end();
+      logger.error(extractErrorLogData(error, this.getLogDbInfo(dbhan)), 'DBGM-00000 Query reader stream error');
+      pass.destroy(error);
     });
 
     dbhan.client.query(query);

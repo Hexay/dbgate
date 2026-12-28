@@ -1,9 +1,11 @@
 const engines = require('../engines');
+const { postgreSqlEngine, duckdbEngine } = require('../engines');
 const stream = require('stream');
 const path = require('path');
 const { testWrapper } = require('../tools');
 const tableWriter = require('dbgate-api/src/shell/tableWriter');
 const tableReader = require('dbgate-api/src/shell/tableReader');
+const queryReader = require('dbgate-api/src/shell/queryReader');
 const copyStream = require('dbgate-api/src/shell/copyStream');
 const importDatabase = require('dbgate-api/src/shell/importDatabase');
 const importDbFromFolder = require('dbgate-api/src/shell/importDbFromFolder');
@@ -33,6 +35,18 @@ function createExportStream() {
     callback();
   };
   return writable;
+}
+
+async function exportQuery(conn, driver, query) {
+  const originalSend = process.send;
+  // copyStream reports errors to the parent process, which doesn't exist when jest runs in band
+  process.send = () => true;
+  try {
+    const reader = await queryReader({ systemConnection: conn, driver, query });
+    await copyStream(reader, createExportStream());
+  } finally {
+    process.send = originalSend;
+  }
 }
 
 describe('DB Import/export', () => {
@@ -183,6 +197,34 @@ describe('DB Import/export', () => {
       }
 
       expect(result).toEqual(data);
+    })
+  );
+
+  test.each(engines.map(engine => [engine.label, engine]))(
+    'Export of failing query is rejected - %s',
+    testWrapper(async (conn, driver, engine) => {
+      const dmp = driver.createDumper();
+      dmp.put('select * from ~missing_table');
+
+      await expect(exportQuery(conn, driver, dmp.s)).rejects.toThrow();
+    })
+  );
+
+  test.each([[postgreSqlEngine.label, postgreSqlEngine]])(
+    'Export of query failing after some rows is rejected - %s',
+    testWrapper(async (conn, driver, engine) => {
+      const query = 'select 1000 / (3000 - i) as val from generate_series(1, 5000) i';
+
+      await expect(exportQuery(conn, driver, query)).rejects.toThrow('division by zero');
+    })
+  );
+
+  test.each([[duckdbEngine.label, duckdbEngine]])(
+    'Reader of failing query emits error - %s',
+    testWrapper(async (conn, driver, engine) => {
+      const reader = await driver.readQuery(conn, 'select * from missing_table');
+
+      await expect(stream.promises.finished(reader)).rejects.toThrow('missing_table');
     })
   );
 
